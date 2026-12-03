@@ -22,7 +22,7 @@ type StartRequest = { mode: 'console'; code: string; input: string } |
 const endpoint = import.meta.env.BASE_URL + 'api/csharp/'
 const unavailable: RunnerStatus = { available: false, token: '', run: null }
 
-export function useRunner() {
+export function useRunner(enabled = true) {
   const [runner, setRunner] = useState<RunnerStatus | null>(null)
   const [pending, setPending] = useState(false)
   const [error, setError] = useState('')
@@ -30,6 +30,7 @@ export function useRunner() {
   const actionRunning = useRef(false)
 
   useEffect(() => {
+    if (!enabled) return
     const controller = new AbortController()
     let timer: ReturnType<typeof setTimeout>
 
@@ -60,7 +61,7 @@ export function useRunner() {
       controller.abort()
       clearTimeout(timer)
     }
-  }, [])
+  }, [enabled])
 
   async function send(action: 'run' | 'stop', payload: StartRequest | { id: string }) {
     if (!runner?.available || actionRunning.current) return

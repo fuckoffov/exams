@@ -4,6 +4,7 @@ import { ArrowLeft, Play, Square } from 'lucide-react'
 import { CodeEditor } from '../features/csharp/CodeEditor'
 import { initialDraft, type Draft, type RunMode } from '../features/csharp/templates'
 import { useRunner, type Run } from '../features/csharp/runner'
+import { useBrowserRunner } from '../features/csharp/browserRunner'
 import { useProgress } from '../store/progress'
 import { labTasks, returnCases, type LabTask } from '../features/training/labs'
 
@@ -30,8 +31,10 @@ function Workbench({ task }: { task?: LabTask }) {
   const breakTask = taskId === 'break-discount'
   const returnTask = taskId === 'return-console'
   const projectTask = returnTask || taskId === 'return-wpf'
-  const { runner, pending, error, send } = useRunner()
-  const run = runner?.run
+  const { runner, pending, error, send } = useRunner(mode === 'wpf')
+  const browser = useBrowserRunner(mode === 'console')
+  const run = mode === 'console' ? browser.run : runner?.run
+  const available = mode === 'console' ? browser.available : runner?.available
   const visibleRun = !task || record?.id === run?.id ? run : null
   const busy = run?.phase === 'compiling' || run?.phase === 'running'
   const file = mode === 'console' ? { key: 'code' as const, label: 'Program.cs' } : wpfFile
@@ -68,9 +71,9 @@ function Workbench({ task }: { task?: LabTask }) {
 
   async function start() {
     const input = breakTask ? draft.input.trim() : draft.input
-    const launched = await send('run', mode === 'console'
-      ? { mode, code: draft.code, input }
-      : { mode, xaml: draft.xaml, codeBehind: draft.codeBehind })
+    const launched = mode === 'console'
+      ? browser.start(draft.code, input)
+      : await send('run', { mode, xaml: draft.xaml, codeBehind: draft.codeBehind })
     if (!taskId || !launched) return
     setCriteria([])
     edit((previous) => ({ ...previous, training: {
@@ -116,25 +119,26 @@ function Workbench({ task }: { task?: LabTask }) {
       {!task && <Link className="button secondary" to="/lab/csharp?task=break-discount">Сломай решение</Link>}
       <div className="button-row">
         <button type="button" className="button primary" onClick={start}
-          disabled={!runner?.available || !canRun || busy || pending || (breakTask && !validAmount)}>
+          disabled={!available || !canRun || busy || pending || (breakTask && !validAmount)}>
           <Play size={16} aria-hidden="true" />
           {breakTask ? 'Проверить сумму' : returnTask ? 'Проверить решение' : mode === 'console' ? 'Запустить код' : 'Запустить окно WPF'}
         </button>
         {busy && run && <button type="button" className="button secondary" disabled={pending}
-          onClick={() => void send('stop', { id: run.id })}>
+          onClick={() => mode === 'console' ? browser.stop(run.id) : void send('stop', { id: run.id })}>
           <Square size={15} aria-hidden="true" /> Остановить
         </button>}
       </div>
     </div>
-    {runner === null && <p className="notice" role="status">Подключаем компилятор…</p>}
-    {runner?.available === false && <div className="notice" role="status">
-      <p>Компилятор доступен в локальном ExamCode на Windows. Для запуска используется команда <code>npm run start:local</code>.</p>
+    {mode === 'console' && !browser.available && <p className="notice" role="status">Для запуска нужен современный браузер и защищённое соединение (HTTPS).</p>}
+    {mode === 'wpf' && runner === null && <p className="notice" role="status">Подключаем компилятор…</p>}
+    {mode === 'wpf' && runner?.available === false && <div className="notice" role="status">
+      <p>Запуск окон WPF доступен в локальном ExamCode на Windows. Для запуска используется команда <code>npm run start:local</code>.</p>
       {window.location.host === '127.0.0.1:4173' && <a className="lab-local-link"
         href={'http://127.0.0.1:4174/exams/#/lab/csharp' + (params.size ? '?' + params : '')}>
         Открыть локальную лабораторию
       </a>}
     </div>}
-    {error && <p className="notice" role="alert">{error}</p>}
+    {mode === 'wpf' && error && <p className="notice" role="alert">{error}</p>}
     <div className="lab-workspace">
       <section className="panel lab-source" aria-label="Исходный код">
         {mode === 'wpf' ? <div className="lab-filebar" role="group" aria-label="Файлы WPF">
@@ -179,7 +183,8 @@ function Workbench({ task }: { task?: LabTask }) {
         </section>}
       </div>
     </div>
-    {runner?.available && <p className="lab-note">Код выполняется на этом компьютере с твоими правами. Запускай код, которому доверяешь.</p>}
+    {mode === 'console' && browser.available && <p className="lab-note">Консольный C# запускается в браузере. Ввод и код не отправляются на сервер.</p>}
+    {mode === 'wpf' && runner?.available && <p className="lab-note">Код выполняется на этом компьютере с твоими правами. Запускай код, которому доверяешь.</p>}
   </>
 }
 

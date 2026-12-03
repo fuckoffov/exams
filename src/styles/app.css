@@ -255,10 +255,10 @@ input[type="radio"] { appearance: auto; accent-color: var(--accent); width: 16px
 .lab-editor .cm-gutters { background-color: var(--surface); color: var(--muted); border-color: var(--stroke); }
 .lab-editor .cm-content { padding-block: 10px; caret-color: var(--ink); }
 .lab-editor .cm-activeLine, .lab-editor .cm-activeLineGutter { background-color: var(--surface-2); }
-/* CodeMirror paints the selection separately; keep the syntax colors on the text. */
+/* CodeMirror paints the selection separately from the native highlight. */
 .lab-editor .cm-content::selection,
-.lab-editor .cm-content *::selection { color: inherit; background-color: transparent; }
-.lab-editor .cm-editor .cm-selectionLayer .cm-selectionBackground { background-color: var(--editor-selection); }
+.lab-editor .cm-content *::selection { color: var(--ink) !important; background-color: transparent !important; }
+.lab-editor .cm-editor .cm-selectionLayer .cm-selectionBackground { background-color: var(--editor-selection) !important; }
 .lab-editor .cm-cursor { border-color: var(--ink); }
 .lab-editor .cm-tooltip { background-color: var(--surface); border-color: var(--stroke); color: var(--ink); }
 .lab-side { min-width: 0; display: grid; gap: 14px; }
