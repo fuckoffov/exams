@@ -1,14 +1,25 @@
-import { lazy, Suspense, useEffect, useRef, type CSSProperties } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState, type CSSProperties } from 'react'
 import { Link, NavLink, Route, Routes, useLocation } from 'react-router-dom'
 import {
-  ArrowRight, BookOpen, Braces, ChevronLeft, ChevronRight, ClipboardCheck,
-  Code2, Ellipsis, House, Layers, ListChecks, Moon, Target,
-  RotateCcw, Settings2, Sun, Timer,
+  ArrowRight, BookOpen, Braces, ChevronLeft, ChevronRight,
+  Code2, Menu, ChartNoAxesColumn, House, Layers, Moon, Target, GraduationCap, FileText,
+   Sun,
 } from 'lucide-react'
 import { lessons, lecturePath, practicePath, quizPath } from './content/catalog'
 import { subjects, type Subject } from './content/schema'
+import { coursePath, courseTopics } from './content/course'
+import { resumePath } from './features/course/model'
 import { completed, localDay, useProgress } from './store/progress'
+import { TaskPreview } from './components/TaskPreview'
 import { SidebarResize } from './components/SidebarResize'
+const LecturePractice = lazy(() => import("./pages/LecturePractice"))
+const Lectures = lazy(() => import("./pages/Lectures"))
+const LectureReader = lazy(() => import("./pages/LectureReader"))
+const Exam = lazy(() => import("./pages/Exam"))
+const Cheatsheets = lazy(() => import("./pages/Cheatsheets"))
+const VisualStudioTasks = lazy(() => import('./pages/VisualStudioTasks'))
+const Course = lazy(() => import('./pages/Course').then((module) => ({ default: module.Course })))
+const CourseProfile = lazy(() => import('./pages/Course').then((module) => ({ default: module.CourseProfile })))
 const Lecture = lazy(() => import('./pages/Learning').then((module) => ({ default: module.Lecture })))
 const Practice = lazy(() => import('./pages/Learning').then((module) => ({ default: module.Practice })))
 const Quiz = lazy(() => import('./pages/Learning').then((module) => ({ default: module.Quiz })))
@@ -25,24 +36,37 @@ const TrainingReview = lazy(() => import('./pages/Training').then((module) => ({
 
 const nav = [
   { to: '/', text: 'Главная', icon: House },
-  { to: '/subjects', text: 'Предметы', icon: Layers },
-  { to: '/practice', text: 'Практика', icon: Code2 },
-  { to: '/training', text: 'Тренировки', icon: Target },
-  { to: '/mistakes', text: 'Мои ошибки', icon: RotateCcw },
-  { to: '/settings', text: 'Настройки', icon: Settings2 },
+  { to: '/subjects', text: 'Темы', icon: Layers },
+  { to: '/training', text: 'Практика', icon: Code2 },
+
 ]
 
+const personalLinks = [
+  { to: '/lectures', text: 'Лекции и конспекты', icon: BookOpen },
+  { to: '/lab/csharp', text: 'Лаборатория C#', icon: Code2 },
+  { to: '/exam', text: 'Экзамен', icon: GraduationCap },
+  { to: '/cheatsheets', text: 'Шпаргалки', icon: FileText },
+  { to: '/profile', text: 'Мой прогресс', icon: ChartNoAxesColumn },
+]
+
+function PersonalLinks() {
+  return <>{personalLinks.map(({ to, text, icon: Icon }) =>
+    <NavLink key={to} to={to} aria-label={text} title={text}><Icon size={18} /><span className="nav-label">{text}</span></NavLink>)}</>
+}
+
 const crumbNames: Record<string, string> = {
-  subjects: 'Предметы', lectures: 'Лекция', practice: 'Практика', quiz: 'Проверка знаний',
-  mistakes: 'Мои ошибки', settings: 'Настройки', study: 'Короткое занятие', more: 'Ещё',
+  subjects: 'Темы', lectures: 'Лекции и конспекты', reading: 'Чтение лекции', practice: 'Практика', quiz: 'Проверка знаний',
+  mistakes: 'Мои ошибки', study: 'Короткое занятие', more: 'Ещё',
   oral: 'Устная тренировка', lab: 'Лаборатория C#',
   'lecture-tests': 'Тесты по лекциям',
-  training: 'Тренировки',
+  training: 'Практика', course: 'Маршрут', profile: 'Мой прогресс', exam: 'Экзамен', cheatsheets: 'Шпаргалки',
 }
 
 export default function App() {
   const { pathname } = useLocation()
   const shell = useRef<HTMLDivElement>(null)
+  const menu = useRef<HTMLDialogElement>(null)
+  const [menuOpen, setMenuOpen] = useState(false)
   const main = useRef<HTMLElement>(null)
   const previousPage = useRef(pathname)
   const { state, issue, edit } = useProgress()
@@ -52,6 +76,7 @@ export default function App() {
 
   useEffect(() => {
     if (previousPage.current === pathname) return
+    menu.current?.close()
     previousPage.current = pathname
     window.scrollTo(0, 0)
     main.current?.focus({ preventScroll: true })
@@ -80,9 +105,12 @@ export default function App() {
         </button>
       </div>
       <nav id="desktop-navigation" aria-label="Основная навигация" className="desktop-nav">
-        {nav.filter((item) => item.to !== '/settings').map(({ to, text, icon: Icon }) => <NavLink key={to} to={to} end={to === '/'} aria-label={text} title={text}>
+        {nav.map(({ to, text, icon: Icon }) => <NavLink key={to} to={to} end={to === '/'} aria-label={text} title={text}>
           <Icon size={18} /><span className="nav-label">{text}</span>
         </NavLink>)}
+      </nav>
+      <nav className="desktop-nav personal-nav" aria-label="Личное">
+        <PersonalLinks />
       </nav>
       <div className="sidebar-footer"><ThemeSwitch /></div>
     </aside>
@@ -99,6 +127,12 @@ export default function App() {
         {issue && <p className="notice" role="status">{issue}</p>}
         <Suspense fallback={<p role="status">Открываем материал…</p>}><Routes>
           <Route path="/" element={<Home />} />
+          <Route path="/course/:subject/:topic?" element={<Course />} />
+          <Route path="/lectures" element={<Lectures />} />
+          <Route path="/reading/:id" element={<LectureReader />} />
+          <Route path="/exam" element={<Exam />} />
+          <Route path="/cheatsheets" element={<Cheatsheets />} />
+          <Route path="/profile" element={<><header className="page-title"><h1>Мой прогресс</h1><p>Результаты на этом устройстве</p></header><div className="topic-list"><CourseProfile /></div></>} />
           <Route path="/subjects" element={<Subjects />} />
           <Route path="/subjects/:id" element={<SubjectPage />} />
           <Route path="/lectures/:id" element={<Lecture />} />
@@ -108,6 +142,8 @@ export default function App() {
           <Route path="/lecture-tests/:id" element={<LectureTests />} />
           <Route path="/oral/oaip" element={<OralPractice />} />
           <Route path="/lab/csharp" element={<CSharpLab />} />
+          <Route path="/practice/lectures" element={<LecturePractice />} />
+          <Route path="/practice/visual-studio" element={<VisualStudioTasks />} />
           <Route path="/training" element={<Training />} />
           <Route path="/training/project" element={<TrainingProject />} />
           <Route path="/training/task/:id" element={<TrainingTask />} />
@@ -116,51 +152,60 @@ export default function App() {
           <Route path="/study" element={<StudySubjectPicker />} />
           <Route path="/study/:id" element={<Study />} />
           <Route path="/mistakes" element={<Mistakes />} />
-          <Route path="/settings" element={<Settings />} />
           <Route path="/more" element={<More />} />
           <Route path="*" element={<Missing />} />
         </Routes></Suspense>
       </main>
     </div>
     <nav className="mobile-nav" aria-label="Мобильная навигация">
-      {[...nav.slice(0, 3), { to: '/more', text: 'Ещё', icon: Ellipsis }].map(({ to, text, icon: Icon }) =>
+      {nav.map(({ to, text, icon: Icon }) =>
         <NavLink key={to} to={to} end={to === '/'}><Icon size={20} /><span>{text}</span></NavLink>)}
+      <button aria-controls="personal-menu" aria-expanded={menuOpen} onClick={() => menu.current?.showModal()}><Menu size={20} />Меню</button>
     </nav>
+    <dialog id="personal-menu" ref={menu} className="personal-drawer" aria-label="Личное меню" onToggle={(event) => setMenuOpen(event.currentTarget.open)}>
+      <button className="button secondary" onClick={() => menu.current?.close()}>Закрыть меню</button>
+      <nav className="desktop-nav personal-nav" onClick={() => menu.current?.close()}><PersonalLinks /></nav>
+      <ThemeSwitch />
+    </dialog>
   </div>
 }
 
 function Home() {
   const { state } = useProgress()
-  const studied = lessons.reduce((count, lesson) => count + completed(lesson, state), 0)
+  const last = courseTopics.find((topic) => topic.id === state.course.resume)
+  const [picked, setPicked] = useState<Subject>()
+  const subject = picked ?? last?.quiz.subject ?? 'oaip'
+  const path = resumePath(subject, state)
+  const topic = courseTopics.find((item) => path.split('?')[0].endsWith('/' + item.id))
+  const step = path.endsWith('?step=2') ? 2 : topic ? state.course.topics[topic.id]?.step ?? 0 : 0
+  const returning = Boolean(state.course.subjects[subject]?.resume)
   const due = Object.values(state.mistakes).filter((entry) => !entry.closed && entry.due <= localDay()).length
-  const last = /^\/(lectures|practice|quiz)\/[a-z0-9-]+$/.test(state.last) ? state.last : ''
+  const quickLinks = [
+    [coursePath(subject), 'Все темы предмета'], ['/training/ticket/' + subject, 'Решить билет'],
+    [coursePath(subject) + '/mock', 'Пробный вариант'], ['/practice/lectures?subject=' + subject, 'Задачи по теме'],
+  ]
   return <>
-    <section className="welcome">
-      <div className="welcome-content">
-        <p className="eyebrow"><Timer size={15} /> Короткое занятие</p>
-        <h1>Пора за код.</h1>
-        <p className="welcome-lead">Разбери тему, реши задачу и проверь себя. На одно занятие хватит 15 минут.</p>
-        <div className="button-row">
-          <Link className="button primary" to="/study">Позаниматься 15 минут <ArrowRight size={17} /></Link>
-          {last && <Link className="button secondary" to={last}>Продолжить</Link>}
-        </div>
-      </div>
-      <div className="welcome-code">
-        <span className="code-caption">Пример условия</span>
-        <code><b>если</b> балл ≥ 60<br />&nbsp;&nbsp;вывести «Зачёт»<br /><b>иначе</b><br />&nbsp;&nbsp;вывести «Незачёт»</code>
-      </div>
-    </section>
-    <section className="section" aria-labelledby="courses-title">
-      <div className="section-heading"><h2 id="courses-title">Дисциплины</h2><span>Тренировочные темы</span></div>
-      <SubjectCards study />
-    </section>
-    <section className="section" aria-labelledby="progress-title">
-      <div className="section-heading"><h2 id="progress-title">Мой прогресс</h2></div>
-      <div className="stats">
-        <div className="stat"><BookOpen size={19} /><div><strong>{studied} <small>из {lessons.length * 2}</small></strong><span>Материалы пройдены</span></div></div>
-        <div className="stat"><ClipboardCheck size={19} /><div><strong>{Object.keys(state.results).length}</strong><span>Проверки завершены</span></div></div>
-        <Link className="stat stat-link" to="/mistakes"><RotateCcw size={19} /><div><strong>{due}</strong><span>Ошибки к повторению</span></div><ChevronRight size={16} className="stat-arrow" /></Link>
-      </div>
+    <section className="welcome course-welcome"><div className="welcome-content">
+      <p className="eyebrow">Подготовка к экзамену</p><h1>{returning ? 'Продолжим занятие.' : 'Давай начнём.'}</h1>
+      <div className="button-row exam-picker" role="group" aria-label="Предмет">{(Object.keys(subjects) as Subject[]).map((id) =>
+        <button key={id} className="button secondary" aria-pressed={subject === id} onClick={() => setPicked(id)}>
+          {id === 'oaip' ? 'ОАИП · C#' : subjects[id].short}</button>)}</div>
+      <h2>{topic?.quiz.title ?? 'Пробный вариант'}</h2>
+      <p className="welcome-lead">{returning && topic ? 'Шаг ' + (step + 1) + ' из 4 · ' + ['Объяснение','Пример','Задание','Мини-тест'][step] :
+        subject === 'oaip' ? 'Запусти первую программу и выведи своё имя.' : 'Определи стадию жизненного цикла на примере системы записи.'}</p>
+      <div className="button-row"><Link className="button primary" to={path}>{!topic ? 'Открыть вариант' : returning ? 'Продолжить занятие' : 'Начать заниматься'} <ArrowRight size={17} /></Link>
+        {due > 0 && <Link to="/mistakes">Повторить ошибки · {due}</Link>}</div>
+    </div><aside className="home-preview"><TaskPreview subject={subject} />
+      <div className="lesson-step-strip">{['Разобраться', 'Посмотреть пример', 'Решить', 'Проверить'].map((label, index) =>
+        <span key={label} className={index === step ? 'current-step' : ''}>{index + 1}. {label}</span>)}</div>
+    </aside></section>
+    <details className="start-options"><summary>Уже знаешь основы?</summary>
+      <p>Пройди 10 вопросов и получи рекомендацию по темам. Можно начать занятия сразу.</p>
+      <Link to={coursePath(subject) + '/diagnostic'}>Проверить свой уровень</Link>
+    </details>
+    <section className="section" aria-labelledby="quick-title">
+      <div className="section-heading"><h2 id="quick-title">Быстрая подготовка</h2></div>
+      <div className="quick-actions">{quickLinks.map(([to, label], index) => <Link className="quick-action" to={to} key={to}>{[<BookOpen key="topics" size={22} />, <Target key="ticket" size={22} />, <ChartNoAxesColumn key="mock" size={22} />, <Code2 key="study" size={22} />][index]}<span>{label}</span><ArrowRight size={17} /></Link>)}</div>
     </section>
   </>
 }
@@ -168,7 +213,8 @@ function Home() {
 function Subjects() {
   return <>
     <div className="page-title"><h1>Дисциплины</h1><p>Карта тренировочных тем</p></div>
-    <SubjectCards />
+    <div className="subject-overview">{(Object.keys(subjects) as Subject[]).map((id) => <Link className="subject-overview-item" key={id} to={coursePath(id)}>
+      <TaskPreview subject={id} /><div><h2>{subjects[id].short}</h2><p>{id === 'oaip' ? 'От первой программы до методов и ООП' : 'От обследования до проектирования информационной системы'}</p><span>Открыть темы <ArrowRight size={16} /></span></div></Link>)}</div>
   </>
 }
 
@@ -183,26 +229,6 @@ function StudySubjectPicker() {
   </>
 }
 
-function SubjectCards({ study = false }: { study?: boolean }) {
-  const { state } = useProgress()
-  return <div className="subject-grid">
-    {(Object.keys(subjects) as Subject[]).map((id) => {
-      const topics = lessons.filter((lesson) => lesson.subject === id)
-      const progress = topics.reduce((sum, lesson) => sum + completed(lesson, state), 0)
-      const Icon = id === 'oaip' ? Braces : ListChecks
-      return <article className={'subject-card ' + id} key={id}>
-        <div className="subject-header"><span className="subject-icon"><Icon size={23} /></span><span>{topics.length} {topics.length === 1 ? 'тема' : 'тем'}</span></div>
-        <h3><Link to={'/subjects/' + id}>{subjects[id].short}</Link></h3>
-        <p>{id === 'oaip' ? subjects[id].name : topics[0]?.title}</p>
-        <div className="subject-meter"><progress value={progress} max={Math.max(1, topics.length * 2)} aria-label={'Прогресс по ' + subjects[id].short} /><span>{progress}/{topics.length * 2}</span></div>
-        <Link className="subject-action" to={study ? '/study/' + id : '/subjects/' + id}>
-          {study ? 'Начать занятие' : 'Открыть предмет'}<ArrowRight size={16} />
-        </Link>
-      </article>
-    })}
-  </div>
-}
-
 function SubjectPage() {
   const { pathname } = useLocation()
   const id = pathname.split('/').at(-1)
@@ -211,6 +237,7 @@ function SubjectPage() {
   return <>
     <div className="page-title"><h1>{subjects[id].short}</h1><p>{id === 'oaip' ? subjects[id].name : 'Карта тренировочных тем'}</p></div>
     <div className="topic-list">
+      <Link className="panel entry" to={coursePath(id)}><h2>Пошаговый маршрут</h2><ArrowRight size={20} /></Link>
       <Link className="panel entry" to={'/training?subject=' + id}>
         <div><h2>Тренировки</h2><p>Задания, билеты и общий проект.</p></div>
         <Target size={20} aria-hidden="true" />
@@ -252,30 +279,24 @@ function PracticeIndex() {
 function ThemeSwitch() {
   const { state, edit } = useProgress()
   const light = state.theme === 'light'
-  const Icon = light ? Sun : Moon
   return <button type="button" className="theme-switch" role="switch" aria-label="Светлая тема"
     aria-checked={light} onClick={() => edit((current) => ({
       ...current, theme: current.theme === 'light' ? 'dark' : 'light',
     }))}>
-    <Icon className="theme-switch-icon" size={17} aria-hidden="true" />
-    <span className="theme-switch-label">{light ? 'Светлая' : 'Тёмная'}</span>
-    <span className="theme-track" aria-hidden="true"><span className="theme-thumb" /></span>
+    <span className="theme-capsule" aria-hidden="true">
+      <span className="theme-orb" />
+      <Sun className="theme-sun" size={23} strokeWidth={2} />
+      <Moon className="theme-moon" size={23} strokeWidth={2} />
+    </span>
   </button>
-}
-
-function Settings() {
-  return <><div className="page-title"><h1>Настройки</h1></div>
-    <section className="panel"><h2>Оформление</h2><div className="settings-theme"><ThemeSwitch /></div></section>
-  </>
 }
 
 function More() {
   return <><div className="page-title"><h1>Ещё</h1></div><nav className="topic-list" aria-label="Дополнительные разделы">
-    {nav.slice(3).map(({ to, text, icon: Icon }) => <Link className="panel entry" to={to} key={to}><Icon size={20} />{text}<ChevronRight size={17} /></Link>)}
+    {personalLinks.map(({ to, text, icon: Icon }) => <Link className="panel entry" to={to} key={to}><Icon size={20} />{text}<ChevronRight size={17} /></Link>)}
   </nav></>
 }
 
 function Missing() {
   return <><div className="page-title"><h1>Страница не найдена</h1></div><Link className="button primary" to="/">На главную</Link></>
 }
-

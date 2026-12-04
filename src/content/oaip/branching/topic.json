@@ -38,7 +38,7 @@
   },
   "quiz": {
     "id": "oaip-branching-quiz",
-    "minutes": 3,
+    "minutes": 5,
     "questions": [
       {
         "id": "oaip-branching-q1",
@@ -102,6 +102,48 @@
         ],
         "answer": "option-1",
         "explanation": "Рядом с каждой границей проверяй одно допустимое и одно недопустимое значение."
+      },
+      {
+        "id": "oaip-branching-q4",
+        "text": "x = 0. Какая ветка выполнится в if (x > 0) A; else B;?",
+        "options": [
+          {
+            "id": "option-1",
+            "text": "A"
+          },
+          {
+            "id": "option-2",
+            "text": "B"
+          },
+          {
+            "id": "option-3",
+            "text": "Обе"
+          }
+        ],
+        "answer": "option-2",
+        "explanation": "Ноль не больше нуля. Условие ложно, выполняется B.",
+        "section": "condition"
+      },
+      {
+        "id": "oaip-branching-q5",
+        "text": "Нужно проверить, что x вне диапазона от 2 до 9 включительно. Условие?",
+        "options": [
+          {
+            "id": "option-1",
+            "text": "x < 2 || x > 9"
+          },
+          {
+            "id": "option-2",
+            "text": "x >= 2 && x <= 9"
+          },
+          {
+            "id": "option-3",
+            "text": "x == 2 && x == 9"
+          }
+        ],
+        "answer": "option-1",
+        "explanation": "Вне диапазона число либо меньше нижней границы, либо больше верхней.",
+        "section": "condition"
       }
     ]
   }

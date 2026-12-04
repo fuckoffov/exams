@@ -25,3 +25,7 @@ dist-ssr
 
 # Generated browser compiler assets
 /public/compiler/
+
+.env
+.env.*
+!.env.example

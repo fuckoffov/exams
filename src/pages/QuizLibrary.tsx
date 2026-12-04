@@ -18,7 +18,7 @@ export function LectureTests() {
   }
   const tests = lectureTests.filter((quiz) => quiz.subject === id)
   const filtered = tests.filter((quiz) => quiz.title.toLowerCase().includes(query.trim().toLowerCase()))
-  const complete = tests.filter((quiz) => state.results[quiz.id]).length
+  const complete = tests.filter((quiz) => quiz.questions.every((question) => state.results[quiz.id]?.[question.id])).length
 
   return <>
     <header className="page-title learning-title">
@@ -38,12 +38,15 @@ export function LectureTests() {
           const partial = active && quiz.questions.some((question) => active[question.id]) &&
             quiz.questions.some((question) => !active[question.id])
           const correct = quiz.questions.filter((question) => result?.[question.id] === question.answer).length
-          const status = partial ? 'В процессе' : result ? correct + ' из ' + quiz.questions.length + ' верно' : quiz.questions.length + ' вопроса'
-          return <li key={quiz.id}>
-            <Link className="panel entry" to={quizRoute(quiz.id)}>
+          const finished = result && quiz.questions.every((question) => result[question.id])
+          const status = partial ? 'В процессе' : finished ? correct + ' из ' + quiz.questions.length + ' верно' :
+            result ? 'Сохранено ' + quiz.questions.filter((question) => result[question.id]).length + ' из ' + quiz.questions.length + ' ответов' : quiz.questions.length + ' вопросов'
+          return <li className="panel course-panel" key={quiz.id}>
+            <Link className="entry" to={quizRoute(quiz.id)}>
               <div><h2>{quiz.title}</h2><span className="meta">{status}</span></div>
               <ArrowRight size={19} aria-hidden="true" />
             </Link>
+            <div className="button-row"><QuizReviewLink path={quiz.questions[0].reviewPath} /></div>
           </li>
         })}
       </ul>

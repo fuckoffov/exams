@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, Navigate, useParams, useSearchParams } from 'react-router-dom'
-import { ArrowLeft, ArrowRight, Check, ChevronRight, Clock3, Copy, Lightbulb, RotateCcw } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Check, ChevronRight, Clock3, Copy, CircleCheck, CircleX, CircleHelp, Lightbulb, RotateCcw } from 'lucide-react'
 import { motion, useReducedMotion } from 'framer-motion'
 import Markdown, { type Components } from 'react-markdown'
 import { lessons, lecturePath, practicePath, quizPath, quizRoute, type Lesson } from '../content/catalog'
@@ -210,12 +210,12 @@ export function Quiz() {
 
 const unknown = 'unknown-answer'
 
-function Checkup({ quiz, repeat, attemptKey }: { quiz: QuizDefinition; repeat?: QuizQuestion; attemptKey: string }) {
+export function Checkup({ quiz, repeat, attemptKey, courseExit, nextLesson }: { quiz: QuizDefinition; repeat?: QuizQuestion; attemptKey: string; courseExit?: string; nextLesson?: string }) {
   const { state, edit } = useProgress()
   const reduceMotion = useReducedMotion()
   const id = quiz.id
   const bank = repeat ? [repeat] : quiz.questions
-  const answers = state.active[attemptKey] ?? {}
+  const answers = state.active[attemptKey] ?? (!repeat ? state.results[id] : undefined) ?? {}
   const [selection, setSelection] = useState('')
   const [review, setReview] = useState<string>()
   const heading = useRef<HTMLHeadingElement>(null)
@@ -238,11 +238,13 @@ function Checkup({ quiz, repeat, attemptKey }: { quiz: QuizDefinition; repeat?: 
       const wrong = answer !== question.answer
       if (wrong) {
         mistakes[question.id] = { answer, misses: (previous?.misses ?? 0) + 1, due: localDay(1), closed: false }
-      } else if (repeat && previous && previous.due <= localDay()) {
+      } else if (previous && previous.due <= localDay()) {
         mistakes[question.id] = { ...previous, closed: true }
       }
+      const passed = !repeat && bank.every((entry) => next[entry.id] === entry.answer)
       return {
         ...current,
+        course: passed ? { ...current.course, passedQuizzes: { ...current.course.passedQuizzes, [id]: true }, passedQuizSizes: { ...current.course.passedQuizSizes, [id]: bank.length } } : current.course,
         active: { ...current.active, [attemptKey]: next },
         mistakes,
         training: wrong && skill ? {
@@ -264,27 +266,45 @@ function Checkup({ quiz, repeat, attemptKey }: { quiz: QuizDefinition; repeat?: 
   const correctCount = bank.filter((entry) => answers[entry.id] === entry.answer).length
   const reviewAnswer = reviewed && answers[reviewed.id]
   return <>
-    <header className="page-title learning-title">
+    {!courseExit && <header className="page-title learning-title">
       <Link className="back-link" to={quiz.backPath}><ArrowLeft size={16} />
         {quiz.backPath.startsWith('/lecture-tests/') ? 'К тестам по лекциям' : subjects[quiz.subject].short}
       </Link>
       <p className="lesson-meta"><span>{quiz.label}</span><span><Clock3 size={15} />{repeat ? 1 : quiz.minutes} мин</span></p>
       <h1>{repeat ? 'Повторение вопроса' : quiz.title}</h1>
       {quiz.description && <p>{quiz.description}</p>}
-    </header>
-    {reviewed ? <motion.section className="panel check-panel" initial={reduceMotion ? false : { opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.16 }}>
-      <p className={'review-state ' + (reviewAnswer === reviewed.answer ? 'correct' : 'incorrect')} role="status">{reviewAnswer === reviewed.answer ? 'Верно' : 'Есть ошибка'}</p>
-      <h2 tabIndex={-1} ref={heading}>{reviewed.text}</h2>
-      <p>{reviewed.explanation}</p>
-      <div className="button-row"><QuizReviewLink path={reviewed.reviewPath} />
-        <button className="button primary" onClick={() => setReview(undefined)}>{finished ? 'К результату' : 'Следующий вопрос'} <ArrowRight size={16} /></button></div>
+    </header>}
+    {!repeat && question && !reviewed && Object.keys(answers).length > 0 && <div className="quiz-resume">
+      <p>Продолжаем сохранённую попытку · отвечено {bank.filter((entry) => answers[entry.id]).length} из {bank.length}</p>
+      <button className="button secondary" onClick={restart}>Начать заново</button>
+    </div>}
+    {reviewed ? <motion.section className={'panel check-panel answer-review ' + (reviewAnswer === reviewed.answer ? 'answer-correct' : 'answer-wrong')} initial={reduceMotion ? false : { opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.16 }}>
+      <div className="answer-verdict" role="status">
+        {reviewAnswer === reviewed.answer ? <CircleCheck size={36} aria-hidden="true" /> : reviewAnswer === unknown ? <CircleHelp size={36} aria-hidden="true" /> : <CircleX size={36} aria-hidden="true" />}
+        <div><h2 tabIndex={-1} ref={heading}>{reviewAnswer === reviewed.answer ? 'Правильный ответ!' : reviewAnswer === unknown ? 'Разберём этот вопрос' : 'Неверный ответ'}</h2>
+          <p>{reviewAnswer === reviewed.answer ? 'Ты всё понял. Можно двигаться дальше.' : 'Посмотри правильный вариант и объяснение ниже.'}</p></div>
+      </div>
+      <h3 className="answer-question">{reviewed.text}</h3>
+      <dl className="answer-comparison">
+        <div><dt>Твой ответ</dt><dd>{reviewed.options.find((option) => option.id === reviewAnswer)?.text ?? 'Не знаю'}</dd></div>
+        {reviewAnswer !== reviewed.answer && <div className="answer-expected"><dt><Check size={17} aria-hidden="true" /> Правильный ответ</dt><dd>{reviewed.options.find((option) => option.id === reviewed.answer)?.text}</dd></div>}
+      </dl>
+      <div className="answer-explanation"><h3>Почему так</h3><p>{reviewed.explanation}</p></div>
+      <div className="button-row">
+        <button className="button primary" onClick={() => setReview(undefined)}>{finished ? 'Посмотреть результат теста' : 'Следующий вопрос'} <ArrowRight size={16} /></button>
+        <QuizReviewLink path={reviewed.reviewPath} /></div>
     </motion.section> : finished ? <section className="panel check-panel">
       <h2 className="check-result" tabIndex={-1} ref={heading}><strong>{correctCount}<small> из {bank.length}</small></strong><span>верных ответов</span></h2>
       <ul className="answer-summary">{bank.map((entry) => <li key={entry.id}>
-        <div><strong>{entry.text}</strong><p>{entry.explanation}</p></div>
+        <div><span className={answers[entry.id] === entry.answer ? 'correct' : 'incorrect'}>
+          {answers[entry.id] === entry.answer ? '✓ Верно' : answers[entry.id] === unknown ? '○ Не знаю' : '✕ Ошибка'}
+        </span><strong>{entry.text}</strong>
+          <p>Твой ответ: {entry.options.find((option) => option.id === answers[entry.id])?.text ?? 'Не знаю'}</p>
+          {answers[entry.id] !== entry.answer && <p>Правильный ответ: {entry.options.find((option) => option.id === entry.answer)?.text}</p>}
+          <p>{entry.explanation}</p></div>
         <QuizReviewLink path={entry.reviewPath} iconOnly />
       </li>)}</ul>
-      <div className="button-row"><Link className="button primary" to="/mistakes">Мои ошибки <ChevronRight size={16} /></Link>
+      <div className="button-row">{nextLesson && <Link className="button primary" to={nextLesson}>Следующий урок <ArrowRight size={16} /></Link>}{courseExit && <Link className={nextLesson ? "button secondary" : "button primary"} to={courseExit}>К маршруту</Link>}<Link className={courseExit ? "button secondary" : "button primary"} to="/mistakes">Мои ошибки <ChevronRight size={16} /></Link>
         {!repeat && <button className="button secondary" onClick={restart}><RotateCcw size={16} /> Пройти ещё раз</button>}</div>
     </section> : <section className="panel check-panel">
       <p className="meta">Вопрос {bank.filter((entry) => answers[entry.id]).length + 1} из {bank.length}</p>

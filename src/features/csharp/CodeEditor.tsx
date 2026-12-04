@@ -5,6 +5,7 @@ import { EditorView } from '@codemirror/view'
 import { HighlightStyle, StreamLanguage, syntaxHighlighting } from '@codemirror/language'
 import { xml } from '@codemirror/lang-xml'
 import { csharp } from '@codemirror/legacy-modes/mode/clike'
+import { csharpAutocomplete } from './completions'
 import { tags } from '@lezer/highlight'
 
 const csharpLanguage = StreamLanguage.define(csharp)
@@ -38,6 +39,7 @@ export function CodeEditor({ label, value, language, onChange, readOnly = false 
           basicSetup,
           language === 'xml' ? xmlLanguage : csharpLanguage,
           highlight,
+          ...(language === "csharp" && !readOnly ? [csharpAutocomplete] : []),
           EditorState.readOnly.of(readOnly),
           EditorView.editable.of(!readOnly),
           EditorView.contentAttributes.of({ 'aria-label': label, spellcheck: 'false', ...(readOnly ? { tabindex: '0' } : {}) }),

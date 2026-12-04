@@ -1,16 +1,18 @@
 import { useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
-import { ArrowLeft, ArrowRight, CheckCircle2 } from 'lucide-react'
+import { ArrowLeft, ArrowRight, CheckCircle2, BookOpen, Braces, Monitor, Mic, Layers } from 'lucide-react'
 import { subjects, type Subject } from '../content/schema'
 import { useProgress, localDay, type TrainingAnswer } from '../store/progress'
 import { tasks, tickets, skills, projectRequirement, type Task } from '../features/training/tasks'
 import { dueReviews, isSkill, queueReview, quizReviewSkill, reviewPath, reviewTask } from '../features/training/review'
 import { labTaskPath, labTasks } from '../features/training/labs'
+import { subjectPractice } from '../features/training/subjectPractice'
+import { lectureTasks } from '../features/training/lectureTasks'
 import { Exercise } from '../features/training/Exercise'
 
 const taskPath = (id: string) => '/training/task/' + id
 const projectPath = '/training/project'
-const extraTasks = [...tasks, projectRequirement]
+const extraTasks = [...tasks, projectRequirement, ...lectureTasks, ...subjectPractice]
 
 const projectSteps = [
   { id: 'return-diagram', title: 'Собери модель процесса', detail: 'МДК 05.01 · Расставь стрелки IDEF0.', to: taskPath('return-diagram') },
@@ -36,7 +38,7 @@ function Missing() {
 function Entry({ title, description, to, done }: {
   title: string; description?: string; to: string; done?: boolean
 }) {
-  return <Link className="panel entry training-entry" to={to}>
+  return <Link className="entry training-entry" to={to}>
     <div><h3>{title}</h3>{description && <span className="meta">{description}</span>}
       {done && <span className="training-done"><CheckCircle2 size={15} aria-hidden="true" /> Выполнено</span>}</div>
     <ArrowRight size={18} aria-hidden="true" />
@@ -53,10 +55,25 @@ export function Training() {
   const finished = projectSteps.filter((step) => state.training.completed[step.id]).length
 
   return <>
-    <Header title="Тренировки" description="Решай задачи по предметам, повторяй темы и пройди общий проект." back="/" backText="На главную" />
+    <Header title="Практика" description="Решай задачи по предметам, повторяй темы и пройди общий проект." back="/" backText="На главную" />
     <div className="training-hub">
-      <Entry title="Проект «Возврат товаров»" description={`Два предмета · выполнено ${finished} из ${projectSteps.length}`}
-        to={projectPath} done={finished === projectSteps.length} />
+      <section className="practice-start" aria-labelledby="practice-start-title">
+        <h2 id="practice-start-title">Что будем делать?</h2>
+        <div className="practice-modes">
+          <Link className="practice-mode practice-mode-featured" to="/practice/lectures">
+            <BookOpen size={25} /><div><h3>Закрепить тему</h3><p>Задания по каждой лекции с разбором и критериями.</p>
+              <span>{lectureTasks.length} заданий <ArrowRight size={16}/></span></div>
+          </Link>
+          <Link className="practice-mode" to="/practice/visual-studio">
+            <Monitor size={25}/><div><h3>Написать программу</h3><p>Решай в Visual Studio и сравнивай вывод с образцом.</p><span>8 задач <ArrowRight size={16}/></span></div>
+          </Link>
+        </div>
+        <nav className="practice-tools" aria-label="Другие форматы">
+          <Link to="/lab/csharp"><Braces size={20}/><span>Лаборатория C#<small>Код и консоль в браузере</small></span><ArrowRight size={16}/></Link>
+          <Link to="/oral/oaip"><Mic size={20}/><span>Устный ответ<small>60 вопросов по ОАИП</small></span><ArrowRight size={16}/></Link>
+          <Link to="/practice"><Layers size={20}/><span>Короткие задачи<small>Быстро проверить основы</small></span><ArrowRight size={16}/></Link>
+        </nav>
+      </section>
       {due.length > 0 && <section className="training-group">
         <h2>Пора повторить</h2>
         <div className="topic-list">{due.map((item) => <Entry key={item.skill} title={skills[item.skill].title}
@@ -64,14 +81,19 @@ export function Training() {
       </section>}
       <section className="training-group">
         <h2>Тренировочные билеты</h2>
-        <div className="topic-list">{tickets.map((ticket) => {
+        <div className="practice-tickets">{tickets.map((ticket) => {
           const count = ticket.steps.filter((step) => state.training.tickets[ticket.id]?.[step.id]).length
           return <Entry key={ticket.id} title={ticket.title} description={`${count} из ${ticket.steps.length} этапов пройдено`}
             to={'/training/ticket/' + ticket.id} done={count === ticket.steps.length} />
         })}</div>
       </section>
-      <section className="training-group">
-        <h2>Задания по предметам</h2>
+      <section className="practice-project">
+        <div><span className="meta">Общий проект · два предмета</span><h2>Возврат товаров</h2>
+          <p>Пройди от схемы процесса до работающего приложения.</p></div>
+        <Link className="button secondary" to={projectPath}>{finished ? 'Продолжить проект' : 'Открыть проект'} · {finished}/{projectSteps.length}<ArrowRight size={16}/></Link>
+      </section>
+      <section className="training-group practice-task-list">
+        <h2>Потренироваться на задаче</h2>
         <div className="button-row training-filter" role="group" aria-label="Фильтр по предмету">
           {(['all', 'oaip', 'mdk-05-01'] as const).map((id) => <button key={id} type="button" className="button secondary"
             aria-pressed={id === 'all' ? visibleSubjects.length === 2 : subject === id}
@@ -82,7 +104,7 @@ export function Training() {
         {visibleSubjects.map((id) => <section key={id} className="training-subject">
           <h3>{subjects[id].short}</h3>
           <div className="topic-list">
-            {tasks.filter((task) => task.subject === id).map((task) => <Entry key={task.id} title={task.title} to={taskPath(task.id)} done={state.training.completed[task.id]} />)}
+            {[...tasks, ...subjectPractice].filter((task) => task.subject === id).map((task) => <Entry key={task.id} title={task.title} to={taskPath(task.id)} done={state.training.completed[task.id]} />)}
             {id === 'oaip' && labTasks.slice(0, 2).map((task) => <Entry key={task.id} title={task.title} to={labTaskPath(task)}
               description={task.mode === 'wpf' ? 'Практическое задание WPF' : 'Челлендж в лаборатории C#'} done={state.training.completed[task.id]} />)}
           </div>

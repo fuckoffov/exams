@@ -32,6 +32,7 @@ export function useBrowserRunner(enabled: boolean) {
       const job = active.current
       active.current = null
       job?.cancel?.()
+      if (job) setRun((current) => current?.id === job.id ? { ...current, phase: 'stopped', message: '' } : current)
     }
   }, [enabled])
 

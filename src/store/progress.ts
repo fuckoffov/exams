@@ -43,6 +43,35 @@ const trainingSchema = z.object({
   })),
 }).default(trainingDefault)
 
+export const routeModes = ['start', 'basics', 'practice', 'exam'] as const
+const routeMode = z.enum(routeModes)
+export type RouteMode = z.infer<typeof routeMode>
+const diagnosticAttempt = z.object({
+  date: z.string(), score: z.number().int().min(0).max(10), missed: z.array(z.string()),
+  answers: answersSchema.default({}),
+})
+const courseStep = z.object({
+  step: z.number().int().min(0).max(3),
+  read: z.boolean().optional(),
+  hint: z.boolean().optional(),
+  solved: z.enum(['solo', 'helped']).optional(),
+  draft: z.string().optional(),
+})
+const courseSchema = z.object({
+  resume: z.string().default(''),
+  passedQuizSizes: z.record(z.string(), z.number().int().positive()).default({}),
+  passedQuizzes: z.record(z.string(), z.boolean()).default({}),
+  topics: z.record(z.string(), courseStep).default({}),
+  subjects: z.record(z.string(), z.object({
+    mode: routeMode.optional(),
+    resume: z.string().optional(),
+    history: z.array(diagnosticAttempt).default([]),
+    draft: answersSchema.default({}),
+    examDraft: answersSchema.default({}),
+    exams: z.array(z.object({ date: z.string(), score: z.number().int().min(0).max(10), answers: answersSchema.default({}) })).default([]),
+  })).default({}),
+})
+
 const progressSchema = z.object({
   version: z.literal(1),
   theme: z.enum(['dark', 'light', 'system']).transform((theme) =>
@@ -59,6 +88,7 @@ const progressSchema = z.object({
   oralRound: oralRound.optional(),
   csharpDraft: draftSchema.optional(),
   training: trainingSchema,
+  course: courseSchema.default({ resume: '', passedQuizSizes: {}, passedQuizzes: {}, topics: {}, subjects: {} }),
   sidebar: z.object({
     width: z.number().int().positive().transform((width) =>
       Math.max(sidebarWidth.min, Math.min(sidebarWidth.max, width))),
@@ -66,8 +96,9 @@ const progressSchema = z.object({
   }).default(initialSidebar),
 })
 
-type State = z.infer<typeof progressSchema>
+export type State = z.infer<typeof progressSchema>
 const initial: State = {
+  course: { resume: '', passedQuizSizes: {}, passedQuizzes: {}, topics: {}, subjects: {} },
   version: 1, theme: 'dark', last: '', read: {}, positions: {}, practice: {},
   active: {}, results: {}, mistakes: {}, helped: {}, oralMarks: {}, sidebar: initialSidebar, training: trainingDefault,
 }
@@ -103,4 +134,3 @@ export function useProgress() {
   if (!value) throw new Error('ProgressProvider отсутствует')
   return value
 }
-

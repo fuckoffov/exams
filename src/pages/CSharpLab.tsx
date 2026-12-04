@@ -116,7 +116,6 @@ function Workbench({ task }: { task?: LabTask }) {
           {value === 'console' ? 'Консоль' : 'WPF'}
         </button>)}
       </div>}
-      {!task && <Link className="button secondary" to="/lab/csharp?task=break-discount">Сломай решение</Link>}
       <div className="button-row">
         <button type="button" className="button primary" onClick={start}
           disabled={!available || !canRun || busy || pending || (breakTask && !validAmount)}>

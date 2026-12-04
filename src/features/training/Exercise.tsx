@@ -45,6 +45,10 @@ export function Exercise({ task, result, onSubmit }: {
           {criterion}
         </label>)}
       </fieldset>}
+      {rubric && <button type="button" className="button secondary" onClick={() => {
+        setRubric(false)
+        setChecks([])
+      }}>Изменить ответ</button>}
       <button className="button primary" disabled={!response.trim()}>{rubric ? 'Завершить самопроверку' : 'Показать критерии'}</button>
     </form> : <form onSubmit={(event) => {
       event.preventDefault()
